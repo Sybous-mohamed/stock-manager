@@ -25,10 +25,24 @@ function Login() {
                 localStorage.setItem("token", response.data.token);
                 localStorage.setItem("user", JSON.stringify(response.data.user));
 
-                if (response.data.user.email_verified_at === null) {
-                    navigate("/verify-email", { state: { email: response.data.user.email } });
-                } else {
-                    navigate("/dashboard");
+                const user = response.data.user;
+
+                if (user.email_verified_at === null) {
+                    navigate("/verify-email", { state: { email: user.email } });
+                    return;
+                }
+                switch (user.role) {
+                    case "admin":
+                        navigate("/admin/dashboard");
+                        break;
+                    case "magasinier":
+                        navigate("/magasinier/dashboard");
+                        break;
+                    case "user":
+                        navigate("/user/dashboard");
+                        break;
+                    default:
+                        break;
                 }
             }
         } catch (err) {
@@ -167,4 +181,8 @@ function Login() {
     );
 }
 
+
+
 export default Login;
+
+

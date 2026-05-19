@@ -129,7 +129,7 @@ function App() {
     if (loading) {
         return (
             <div className="flex items-center justify-center min-h-screen bg-gray-100 font-sans text-16px font-bold text-[#006233]">
-                Loading system status...
+                Loading ...
             </div>
         );
     }
