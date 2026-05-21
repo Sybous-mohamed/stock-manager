@@ -1,177 +1,213 @@
+// src/App.jsx
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import api from './api/axios';
+import api from './lib/apis/axios';
+import { attachLoadingHandler } from './lib/apis/axios';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { LoadingProvider, useLoading } from './context/LoadingContext';
 
+// Auth Components
 import Login from './pages/Auth/Login';
+import ChooseRole from './pages/Auth/ChooseRole';
 import Register from './pages/Auth/Register';
 import VerifyEmail from './pages/Auth/Verify-email';
 import ForgotPassword from './pages/Auth/ForgotPassword'; 
-import ResetPassword from './pages/Auth/ResetPassword';    
+import ResetPassword from './pages/Auth/ResetPassword';
 
+// Layout
+import Layout from './layout/Layout';
+
+// Admin Components
 import AdminDashboard from './pages/Admin/Dashboard';
+import Administration from './pages/Admin/Administration';
+import AjouterArticle from './pages/Admin/AjouterArticle';
+import TraiterCommandes from './pages/Admin/TraiterCommandes';
 
+// Magasinier Components
 import MagasinierDashboard from './pages/Magasinier/Dashboard';
 
+// User Components
 import UserDashboard from './pages/User/Dashboard';
 
+// Dashboard paths
 const DASHBOARDS = {
     admin: "/admin/dashboard",
     magasinier: "/magasinier/dashboard",
     user: "/user/dashboard"
 };
 
-/*
-|--------------------------------------------------------------------------
-| 🛡️ 1. Protected Route
-|--------------------------------------------------------------------------
-*/
-const ProtectedRoute = ({ allowedRoles, hasUsers }) => {
-    const token = localStorage.getItem("token");
-    const userString = localStorage.getItem("user");
+// ✅ Helper pour récupérer l'utilisateur (hors component)
+const getUser = () => {
+    const userString = localStorage.getItem('user');
+    if (userString) {
+        try {
+            return JSON.parse(userString);
+        } catch (e) {
+            return null;
+        }
+    }
+    return null;
+};
+
+// ✅ Helper pour récupérer le token
+const getToken = () => {
+    return localStorage.getItem('token');
+};
+
+// ✅ Protected Route simplifié
+const ProtectedRoute = ({ allowedRoles }) => {
+    const token = getToken();
+    const user = getUser();
+    const currentPath = window.location.pathname;
     
-    if (token && userString) {
-        const user = JSON.parse(userString);
-        
-        if (!user.email_verified_at) {
-            return <Navigate to="/verify-email" replace />;
-        }
-
-        if (allowedRoles && !allowedRoles.includes(user.role)) {
-            return <Navigate to={DASHBOARDS[user.role] || "/"} replace />;
-        }
-
-        return <Outlet />;
+    if (!token || !user) {
+        return <Navigate to="/login" replace />;
     }
-
-    if (hasUsers === false) return <Navigate to="/register" replace />;
-
-    return <Navigate to="/login" replace />;
-};
-
-/*
-|--------------------------------------------------------------------------
-|                      Verify Route
-|--------------------------------------------------------------------------
-*/
-const VerifyRoute = ({ hasUsers }) => {
-    const token = localStorage.getItem("token");
-    const userString = localStorage.getItem("user");
-
-    if (token && userString) {
-        const user = JSON.parse(userString);
-
-        if (user.email_verified_at) {
-            return <Navigate to={DASHBOARDS[user.role] || "/"} replace />;
-        }
-
-        return <VerifyEmail />;
+    
+    // Vérifier si email vérifié (sauf pour admin)
+    if (user.role !== 'admin' && !user.email_verified_at && currentPath !== '/verify-email') {
+        return <Navigate to="/verify-email" replace />;
     }
-
-    if (hasUsers === false) return <Navigate to="/register" replace />;
-
-    return <Navigate to="/login" replace />;
-};
-
-/*
-|--------------------------------------------------------------------------
-|                        Public Route
-|--------------------------------------------------------------------------
-*/
-const PublicRoute = ({ children, hasUsers, type }) => {
-    const token = localStorage.getItem("token");
-    const userString = localStorage.getItem("user");
-
-    if (token && userString) {
-        const user = JSON.parse(userString);
-        if (!user.email_verified_at) {
-            return <Navigate to="/verify-email" replace />;
-        }
+    
+    // Vérifier les rôles autorisés
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
         return <Navigate to={DASHBOARDS[user.role] || "/"} replace />;
     }
+    
+    return <Outlet />;
+};
 
-    if (hasUsers === false) {
-        if (type !== 'register') {
-            return <Navigate to="/register" replace />;
-        }
-    } else if (hasUsers === true) {
-        if (type === 'register') {
-            return <Navigate to="/login" replace />;
-        }
+// ✅ Verify Route simplifié
+const VerifyRoute = () => {
+    const user = getUser();
+    
+    if (user && user.email_verified_at) {
+        return <Navigate to={DASHBOARDS[user.role] || "/"} replace />;
     }
-
-    return children;
+    
+    return <VerifyEmail />;
 };
 
 /*
 |--------------------------------------------------------------------------
-|                               App Component
+|                            App Content
 |--------------------------------------------------------------------------
 */
-function App() {
+function AppContent() {
+    const { setLoading } = useLoading();
     const [hasUsers, setHasUsers] = useState(null);
-    const [loading, setLoading] = useState(true);
-
+    const [loading, setAppLoading] = useState(true);
+    const user = getUser();
+    const token = getToken();
+    const isAuthenticated = !!(token && user);
+    
     useEffect(() => {
-        api.get('http://localhost:8000/api/check-db-status')
+        attachLoadingHandler(setLoading);
+    }, [setLoading]);
+    
+    useEffect(() => {
+        api.get('/api/check-db-status')
             .then(response => {
                 setHasUsers(response.data.has_users);
-                if (response.data.has_users === false) {
-                    localStorage.clear();
-                }
-                setLoading(false);
+                setAppLoading(false);
             })
             .catch(error => {
                 console.error("Error checking DB status", error);
-                setLoading(false);
+                setAppLoading(false);
             });
     }, []);
-
+    
     if (loading) {
         return (
-            <div className="flex items-center justify-center min-h-screen bg-gray-100 font-sans text-16px font-bold text-[#006233]">
-                Loading ...
+            <div className="flex items-center justify-center min-h-screen bg-gray-100">
+                <div className="text-center">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#006233] mx-auto"></div>
+                    <p className="mt-4 text-gray-600">Chargement du système...</p>
+                </div>
             </div>
         );
     }
-
+    // CCC
     return (
         <Router>
             <Routes>
+                {/* Root */}
                 <Route path="/" element={
-                    hasUsers ? <Navigate to="/login" replace /> : <Navigate to="/register" replace />
+                    isAuthenticated 
+                        ? <Navigate to={DASHBOARDS[user.role]} replace />
+                        : hasUsers 
+                            ? <Navigate to="/login" replace />
+                            : <Navigate to="/register" replace />
                 } />
-
+                
+                {/* Auth Routes - sans PublicRoute complexe */}
                 <Route path="/login" element={
-                    <PublicRoute hasUsers={hasUsers} type="login"><Login /></PublicRoute>
+                    isAuthenticated 
+                        ? <Navigate to={DASHBOARDS[user.role]} replace />
+                        : <Login hasUsers={hasUsers} />
                 } />
+                
+                <Route path="/choose-role" element={
+                    isAuthenticated 
+                        ? <Navigate to={DASHBOARDS[user.role]} replace />
+                        : <ChooseRole />
+                } />
+                
                 <Route path="/register" element={
-                    <PublicRoute hasUsers={hasUsers} type="register"><Register /></PublicRoute>
+                    isAuthenticated && user?.role === 'admin'
+                        ? <Register hasUsers={hasUsers} currentUser={user} />
+                        : !isAuthenticated
+                            ? <Register hasUsers={hasUsers} />
+                            : <Navigate to={DASHBOARDS[user.role]} replace />
                 } />
-                <Route path="/forgot-password" element={
-                    <PublicRoute hasUsers={hasUsers} type="forgot"><ForgotPassword /></PublicRoute>
-                } />
-                <Route path="/password-reset/:token" element={
-                    <PublicRoute hasUsers={hasUsers} type="reset"><ResetPassword /></PublicRoute>
-                } />
-
-                <Route path="/verify-email" element={<VerifyRoute hasUsers={hasUsers} />} />
-
-                <Route element={<ProtectedRoute allowedRoles={['admin']} hasUsers={hasUsers} />}>
-                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/password-reset/:token" element={<ResetPassword />} />
+                <Route path="/verify-email" element={<VerifyRoute />} />
+                
+                {/* Super Admin Routes */}
+                <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                    <Route element={<Layout />}>
+                        <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                        <Route path="/admin/administration" element={<Administration />} />
+                        <Route path="/admin/ajouter-article" element={<AjouterArticle />} />
+                        <Route path="/admin/traiter-commandes" element={<TraiterCommandes />} />
+                    </Route>
                 </Route>
-
-                <Route element={<ProtectedRoute allowedRoles={['magasinier']} hasUsers={hasUsers} />}>
-                    <Route path="/magasinier/dashboard" element={<MagasinierDashboard />} />
+                
+                {/* Magasinier Routes */}
+                <Route element={<ProtectedRoute allowedRoles={['magasinier']} />}>
+                    <Route element={<Layout />}>
+                        <Route path="/magasinier/dashboard" element={<MagasinierDashboard />} />
+                    </Route>
                 </Route>
-
-                <Route element={<ProtectedRoute allowedRoles={['user']} hasUsers={hasUsers} />}>
-                    <Route path="/user/dashboard" element={<UserDashboard />} />
+                
+                {/* User Routes */}
+                
+                <Route element={<ProtectedRoute allowedRoles={['user']} />}>
+                    <Route element={<Layout />}>
+                        <Route path="/user/dashboard" element={<UserDashboard />} />
+                    </Route>
                 </Route>
-
+                
+                {/* Catch all */}
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
         </Router>
     );
 }
 
-export default App;
+/*
+|--------------------------------------------------------------------------
+|                            Main App
+|--------------------------------------------------------------------------
+*/
+export default function App() {
+    return (
+        <AuthProvider>
+                <LoadingProvider>
+                    <AppContent />
+                </LoadingProvider>
+        </AuthProvider>
+    );
+}
