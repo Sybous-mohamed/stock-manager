@@ -122,13 +122,14 @@ public function getCommandesEnAttente()
 
             if ($ligne && $nouvelleQte > 0) {
                 if (!$bonReception) {
-                    $bonReception = BonReception::create([
-                        'commande_fournisseur_id' => $commande->id,
-                        'numero_bon' => 'BR-' . time() . '-' . rand(1000, 9000),
-                        'date_reception' => now()->toDateString(),
-                    ]);
-                    $auMoinsUneReception = true;
-                }
+                    if (!$bonReception) {
+                        $bonReception = BonReception::create([
+                            'commande_id' => $commande->id, // <-- Correction ici
+                            'numero_bon' => 'BR-' . time() . '-' . rand(1000, 9000),
+                            'date_reception' => now()->toDateString(),
+                        ]);
+                        $auMoinsUneReception = true;
+                    }
 
                 // Incrémenter la quantité livrée sur la ligne de commande
                 $ligne->increment('quantite_livree', $nouvelleQte);
@@ -166,7 +167,7 @@ public function getCommandesEnAttente()
             'bon_reception' => $bonReception ? $bonReception->load('lignes.article') : null
         ], 200);
 
-    } catch (\Exception $e) {
+    } }catch (\Exception $e) {
         DB::rollBack();
         return response()->json(['message' => 'Erreur lors du traitement: ' . $e->getMessage()], 500);
     }

@@ -17,7 +17,8 @@ class Magasins extends Model
      */
     public function stocks()
     {
-        return $this->hasMany(Stock::class);
+        // return $this->hasMany(Stock::class);
+        return $this->hasMany(Stock::class, 'magasin_id');
     }
 
     public function articles() {

@@ -22,6 +22,6 @@ class Stock extends Model
     // علاقة مع المخزن
     public function magasin()
     {
-        return $this->belongsTo(Magasin::class);
+        return $this->belongsTo(MagasinS::class, 'magasin_id');
     }
 }

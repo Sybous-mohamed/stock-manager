@@ -13,10 +13,10 @@ class BonReception extends Model
     protected $table = 'bons_receptions';
 
     protected $fillable = [
-        'commande_id', // Foreign key للـ commande_fournisseur
-        'numero_bon',
-        'date_reception',
-    ];
+            'commande_id', 
+            'numero_bon', 
+            'date_reception'
+        ];
 
     /**
      * العلاقة مع الطلبية الرئيسية
